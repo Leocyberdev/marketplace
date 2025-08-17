@@ -225,28 +225,41 @@
 {% block scripts %}
 <script>
 // View toggle (grid/list)
-document.getElementById('list-view').addEventListener('change', function() {
-    if (this.checked) {
-        document.getElementById('products-grid').className = 'row';
-        document.querySelectorAll('#products-grid > div').forEach(div => {
-            div.className = 'col-12 mb-3';
-        });
-        document.querySelectorAll('.product-card').forEach(card => {
-            card.classList.add('flex-row');
-        });
-    }
-});
+const listView = document.getElementById('list-view');
+const gridView = document.getElementById('grid-view');
 
-document.getElementById('grid-view').addEventListener('change', function() {
-    if (this.checked) {
-        document.getElementById('products-grid').className = 'row';
-        document.querySelectorAll('#products-grid > div').forEach(div => {
-            div.className = 'col-lg-4 col-md-6 mb-4';
-        });
-        document.querySelectorAll('.product-card').forEach(card => {
-            card.classList.remove('flex-row');
-        });
-    }
-});
+if (listView) {
+    listView.addEventListener('change', function() {
+        if (this.checked) {
+            const productsGrid = document.getElementById('products-grid');
+            if (productsGrid) {
+                productsGrid.className = 'row';
+                productsGrid.querySelectorAll('> div').forEach(div => {
+                    div.className = 'col-12 mb-3';
+                });
+                document.querySelectorAll('.product-card').forEach(card => {
+                    card.classList.add('flex-row');
+                });
+            }
+        }
+    });
+}
+
+if (gridView) {
+    gridView.addEventListener('change', function() {
+        if (this.checked) {
+            const productsGrid = document.getElementById('products-grid');
+            if (productsGrid) {
+                productsGrid.className = 'row';
+                productsGrid.querySelectorAll('> div').forEach(div => {
+                    div.className = 'col-lg-4 col-md-6 mb-4';
+                });
+                document.querySelectorAll('.product-card').forEach(card => {
+                    card.classList.remove('flex-row');
+                });
+            }
+        }
+    });
+}
 </script>
 {% endblock %}
