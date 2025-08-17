@@ -30,14 +30,24 @@ def scrape_product_data(url: str, category_id: int) -> List[Product]:
         
         # Extract products using various common e-commerce patterns
         products_extracted = extract_products_from_html(soup, url, category_id)
+        logging.info(f"HTML extraction found {len(products_extracted)} products")
         
         # If no products found in HTML structure, try text-based extraction
         if not products_extracted and clean_text:
             products_extracted = extract_products_from_text(clean_text, url, category_id)
+            logging.info(f"Text extraction found {len(products_extracted)} products")
         
         # If still no products found, try advanced extraction methods
         if not products_extracted:
-            products_extracted = extract_with_advanced_methods(soup, clean_text, url, category_id)
+            products_extracted = extract_with_advanced_methods(soup, clean_text or "", url, category_id)
+            logging.info(f"Advanced extraction found {len(products_extracted)} products")
+            
+        # Debug: Log some info about what we found
+        if soup.title:
+            logging.info(f"Page title: {soup.title.get_text()[:100]}")
+        if clean_text:
+            logging.info(f"Clean text length: {len(clean_text)}")
+            logging.info(f"Clean text sample: {clean_text[:200]}")
         
         products.extend(products_extracted)
         
@@ -292,12 +302,15 @@ def extract_with_advanced_methods(soup: BeautifulSoup, clean_text: str, url: str
     
     for source in title_sources:
         if source:
-            if source.name == 'meta':
-                title = source.get('content', '')
-            else:
-                title = source.get_text(strip=True)
-            if title and len(title) > 3:
-                break
+            try:
+                if hasattr(source, 'name') and source.name == 'meta':
+                    title = str(source.get('content', ''))
+                else:
+                    title = source.get_text(strip=True)
+                if title and len(title) > 3:
+                    break
+            except:
+                continue
     
     # Get description from meta tags or content
     desc_sources = [
@@ -308,9 +321,12 @@ def extract_with_advanced_methods(soup: BeautifulSoup, clean_text: str, url: str
     
     for source in desc_sources:
         if source:
-            description = source.get('content', '')
-            if description and len(description) > 20:
-                break
+            try:
+                description = str(source.get('content', ''))
+                if description and len(description) > 20:
+                    break
+            except:
+                continue
     
     # Try to extract price from text using regex
     if clean_text:
@@ -325,18 +341,26 @@ def extract_with_advanced_methods(soup: BeautifulSoup, clean_text: str, url: str
     
     for source in img_sources:
         if source:
-            image_url = source.get('content', '') or source.get('href', '')
-            if image_url:
-                break
+            try:
+                image_url = str(source.get('content', '')) or str(source.get('href', ''))
+                if image_url:
+                    break
+            except:
+                continue
     
     # If still no image, try to find the largest image on the page
     if not image_url:
-        images = soup.find_all('img')
-        for img in images:
-            src = img.get('src') or img.get('data-src')
-            if src and not any(x in src.lower() for x in ['logo', 'icon', 'avatar', 'thumb']):
-                image_url = src
-                break
+        try:
+            images = soup.find_all('img')
+            for img in images:
+                src = img.get('src') or img.get('data-src')
+                if src:
+                    src_str = str(src) if not isinstance(src, str) else src
+                    if src_str and not any(x in src_str.lower() for x in ['logo', 'icon', 'avatar', 'thumb']):
+                        image_url = src_str
+                        break
+        except:
+            pass
     
     # Create product if we have at least a title
     if title and len(title) > 3:
@@ -350,19 +374,22 @@ def extract_with_advanced_methods(soup: BeautifulSoup, clean_text: str, url: str
             description = f"Produto extraído de {url.split('/')[2] if '/' in url else url}"
         
         # Handle relative image URLs
-        if image_url and image_url.startswith('//'):
-            image_url = 'https:' + image_url
-        elif image_url and image_url.startswith('/'):
-            from urllib.parse import urljoin
-            image_url = urljoin(url, image_url)
+        try:
+            if image_url and str(image_url).startswith('//'):
+                image_url = 'https:' + str(image_url)
+            elif image_url and str(image_url).startswith('/'):
+                from urllib.parse import urljoin
+                image_url = urljoin(url, str(image_url))
+        except:
+            image_url = ""
         
         product = Product(
-            name=title[:100],  # Limit title length
-            description=description[:500],  # Limit description length
+            name=str(title)[:100],  # Limit title length
+            description=str(description)[:500],  # Limit description length
             price=price if price > 0 else 99.99,
             category_id=category_id,
             affiliate_url=url,
-            image_url=image_url
+            image_url=str(image_url) if image_url else ""
         )
         products.append(product)
     
