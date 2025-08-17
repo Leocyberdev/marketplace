@@ -35,19 +35,9 @@ def scrape_product_data(url: str, category_id: int) -> List[Product]:
         if not products_extracted and clean_text:
             products_extracted = extract_products_from_text(clean_text, url, category_id)
         
-        # If still no products found, create a sample product to show the system works
+        # If still no products found, try advanced extraction methods
         if not products_extracted:
-            from urllib.parse import urlparse
-            domain = urlparse(url).netloc
-            sample_product = Product(
-                name=f"Produto exemplo de {domain}",
-                description=f"Este é um produto de demonstração extraído de {domain}. O scraping automático pode não funcionar em todos os sites devido a proteções anti-bot.",
-                price=99.99,
-                category_id=category_id,
-                affiliate_url=url,
-                image_url=""
-            )
-            products_extracted = [sample_product]
+            products_extracted = extract_with_advanced_methods(soup, clean_text, url, category_id)
         
         products.extend(products_extracted)
         
@@ -127,10 +117,13 @@ def extract_product_from_element(element, base_url: str, category_id: int) -> Pr
             if price > 0:
                 break
     
-    # If no price found, generate a random reasonable price
+    # If no price found, try more aggressive extraction
     if price == 0:
-        import random
-        price = round(random.uniform(10.0, 500.0), 2)
+        # Look for any text that looks like a price in the entire element
+        all_text = element.get_text()
+        price = extract_price_from_text(all_text)
+        if price == 0:
+            price = 99.99  # Default price only if absolutely no price found
     
     # Try to find description
     desc_selectors = ['.description', '.desc', '.summary', 'p']
@@ -238,23 +231,139 @@ def extract_price_from_text(text: str) -> float:
     """
     Extract price from text using regex patterns
     """
-    # Common price patterns
+    # Enhanced price patterns for Brazilian e-commerce
     price_patterns = [
-        r'R\$\s*(\d+(?:[.,]\d{2})?)',
-        r'\$\s*(\d+(?:[.,]\d{2})?)',
-        r'(\d+(?:[.,]\d{2})?)\s*reais?',
-        r'preço:?\s*(\d+(?:[.,]\d{2})?)',
-        r'(\d+[.,]\d{2})',
+        r'R\$\s*(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})',  # R$ 1.234,56
+        r'R\$\s*(\d+[.,]\d{2})',                    # R$ 123,45
+        r'R\$\s*(\d+)',                             # R$ 123
+        r'(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})',       # 1.234,56
+        r'(\d+[.,]\d{2})',                          # 123,45
+        r'[Pp]reço:?\s*R?\$?\s*(\d+[.,]?\d*)',     # Preço: 123,45
+        r'[Vv]alor:?\s*R?\$?\s*(\d+[.,]?\d*)',     # Valor: 123,45
+        r'[Pp]or:?\s*R?\$?\s*(\d+[.,]?\d*)',       # Por: 123,45
+        r'\$\s*(\d+[.,]?\d*)',                      # $ 123.45
+        r'(\d+)\s*reais?',                          # 123 reais
     ]
     
     for pattern in price_patterns:
         matches = re.findall(pattern, text, re.IGNORECASE)
         if matches:
-            try:
-                # Get first match and convert to float
-                price_str = matches[0].replace(',', '.')
-                return float(price_str)
-            except ValueError:
-                continue
+            for match in matches:
+                price_str = match.strip()
+                # Handle Brazilian number format (1.234,56)
+                if ',' in price_str and '.' in price_str:
+                    # Brazilian format: 1.234,56 -> 1234.56
+                    price_str = price_str.replace('.', '').replace(',', '.')
+                elif ',' in price_str and price_str.count(',') == 1 and len(price_str.split(',')[1]) == 2:
+                    # Simple decimal comma: 123,45 -> 123.45
+                    price_str = price_str.replace(',', '.')
+                elif '.' in price_str and price_str.count('.') == 1 and len(price_str.split('.')[1]) <= 2:
+                    # US format: 123.45
+                    pass
+                
+                try:
+                    price = float(price_str)
+                    if 1 <= price <= 100000:  # Reasonable price range
+                        return price
+                except ValueError:
+                    continue
     
     return 0.0
+
+def extract_with_advanced_methods(soup: BeautifulSoup, clean_text: str, url: str, category_id: int) -> List[Product]:
+    """
+    Advanced extraction methods for sites that don't follow standard patterns
+    """
+    products = []
+    
+    # Try to extract from page title and meta tags
+    title = ""
+    description = ""
+    price = 0.0
+    image_url = ""
+    
+    # Get title from various sources
+    title_sources = [
+        soup.find('title'),
+        soup.find('h1'),
+        soup.find('meta', {'property': 'og:title'}),
+        soup.find('meta', {'name': 'title'})
+    ]
+    
+    for source in title_sources:
+        if source:
+            if source.name == 'meta':
+                title = source.get('content', '')
+            else:
+                title = source.get_text(strip=True)
+            if title and len(title) > 3:
+                break
+    
+    # Get description from meta tags or content
+    desc_sources = [
+        soup.find('meta', {'property': 'og:description'}),
+        soup.find('meta', {'name': 'description'}),
+        soup.find('meta', {'name': 'twitter:description'})
+    ]
+    
+    for source in desc_sources:
+        if source:
+            description = source.get('content', '')
+            if description and len(description) > 20:
+                break
+    
+    # Try to extract price from text using regex
+    if clean_text:
+        price = extract_price_from_text(clean_text)
+    
+    # Get image from meta tags
+    img_sources = [
+        soup.find('meta', {'property': 'og:image'}),
+        soup.find('meta', {'name': 'twitter:image'}),
+        soup.find('link', {'rel': 'image_src'})
+    ]
+    
+    for source in img_sources:
+        if source:
+            image_url = source.get('content', '') or source.get('href', '')
+            if image_url:
+                break
+    
+    # If still no image, try to find the largest image on the page
+    if not image_url:
+        images = soup.find_all('img')
+        for img in images:
+            src = img.get('src') or img.get('data-src')
+            if src and not any(x in src.lower() for x in ['logo', 'icon', 'avatar', 'thumb']):
+                image_url = src
+                break
+    
+    # Create product if we have at least a title
+    if title and len(title) > 3:
+        # Clean up title (remove site name, etc.)
+        if ' - ' in title:
+            title = title.split(' - ')[0]
+        if ' | ' in title:
+            title = title.split(' | ')[0]
+        
+        if not description:
+            description = f"Produto extraído de {url.split('/')[2] if '/' in url else url}"
+        
+        # Handle relative image URLs
+        if image_url and image_url.startswith('//'):
+            image_url = 'https:' + image_url
+        elif image_url and image_url.startswith('/'):
+            from urllib.parse import urljoin
+            image_url = urljoin(url, image_url)
+        
+        product = Product(
+            name=title[:100],  # Limit title length
+            description=description[:500],  # Limit description length
+            price=price if price > 0 else 99.99,
+            category_id=category_id,
+            affiliate_url=url,
+            image_url=image_url
+        )
+        products.append(product)
+    
+    return products
