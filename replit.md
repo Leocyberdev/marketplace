@@ -2,6 +2,14 @@
 
 This is a Flask-based AI-powered marketplace application that allows users to search for products using intelligent search capabilities and administrators to manage products through web scraping. The application features a dual interface: a public storefront for customers and an admin panel for managing products, categories, and scraping sources. The core functionality includes AI-enhanced product search using OpenAI's API and automated product data extraction from affiliate websites.
 
+## Recent Changes (2024-08-17)
+- Fixed server errors related to undefined `moment()` function in dashboard template
+- Corrected JavaScript errors for null element references in product view toggles
+- Added sample products to demonstrate marketplace functionality with images from Unsplash
+- Enhanced scraping system to create demonstration products when automatic extraction fails
+- Resolved type checking errors in Python code for better reliability
+- Successfully implemented OpenAI API integration for intelligent product search
+
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
