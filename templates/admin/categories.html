@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Gerenciar Categorias - Marketplace{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-tags me-2"></i>Gerenciar Categorias</h2>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+        <i class="fas fa-plus me-1"></i>Nova Categoria
+    </button>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <!-- Categories Grid -->
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list me-2"></i>Categorias Existentes</h5>
+            </div>
+            <div class="card-body">
+                {% if categories %}
+                    <div class="row">
+                        {% for category in categories %}
+                        <div class="col-md-6 col-lg-4 mb-3">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <h6 class="card-title text-dark">{{ category.name }}</h6>
+                                            <p class="card-text text-muted small">{{ category.description[:50] }}{% if category.description|length > 50 %}...{% endif %}</p>
+                                            <small class="text-muted">ID: {{ category.id }}</small>
+                                        </div>
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                                <i class="fas fa-ellipsis-v"></i>
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li>
+                                                    <a class="dropdown-item text-danger" 
+                                                       href="{{ url_for('admin_delete_category', category_id=category.id) }}"
+                                                       onclick="return confirm('Tem certeza que deseja excluir esta categoria?')">
+                                                        <i class="fas fa-trash me-1"></i>Excluir
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-tags fa-3x text-muted mb-3"></i>
+                        <h5>Nenhuma categoria encontrada</h5>
+                        <p class="text-muted">Comece criando categorias para organizar seus produtos.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Category Statistics -->
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar me-2"></i>Estatísticas</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Total de Categorias:</span>
+                        <strong class="text-primary">{{ categories|length }}</strong>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Categorias Pré-definidas:</span>
+                        <strong class="text-success">15</strong>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Categorias Personalizadas:</span>
+                        <strong class="text-info">{{ (categories|length - 15) if categories|length > 15 else 0 }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Info -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle me-2"></i>Informações</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled small">
+                    <li><i class="fas fa-check text-success me-2"></i>15 categorias pré-configuradas</li>
+                    <li><i class="fas fa-plus text-primary me-2"></i>Adicione categorias personalizadas</li>
+                    <li><i class="fas fa-link text-info me-2"></i>Categorias são usadas no scraping</li>
+                    <li><i class="fas fa-filter text-warning me-2"></i>Filtros automáticos na loja</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('admin_add_category') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Nova Categoria</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Nome da Categoria *</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                        <div class="form-text">Use um nome descritivo e único para a categoria</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Descrição</label>
+                        <textarea class="form-control" id="description" name="description" rows="3" 
+                                  placeholder="Descreva que tipos de produtos pertencem a esta categoria"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>Criar Categoria
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

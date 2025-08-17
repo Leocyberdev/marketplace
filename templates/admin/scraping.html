@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}Sistema de Scraping - Marketplace{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-spider me-2"></i>Sistema de Scraping</h2>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSourceModal">
+        <i class="fas fa-plus me-1"></i>Nova Fonte
+    </button>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <!-- Scraping Sources -->
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list me-2"></i>Fontes de Scraping</h5>
+            </div>
+            <div class="card-body">
+                {% if sources %}
+                    {% for source in sources %}
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <div class="row align-items-center">
+                                <div class="col-md-8">
+                                    <h6 class="card-title">
+                                        <i class="fas fa-building me-2"></i>{{ source.company_name }}
+                                    </h6>
+                                    <p class="card-text">
+                                        <strong>URL:</strong> 
+                                        <a href="{{ source.affiliate_url }}" target="_blank" class="text-primary">
+                                            {{ source.affiliate_url[:60] }}{% if source.affiliate_url|length > 60 %}...{% endif %}
+                                        </a>
+                                    </p>
+                                    <p class="card-text">
+                                        <strong>Categoria:</strong> 
+                                        <span class="badge bg-secondary">{{ source.get_category_name(categories) }}</span>
+                                    </p>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    <a href="{{ url_for('admin_execute_scraping', source_id=source.id) }}" 
+                                       class="btn btn-success btn-sm mb-2"
+                                       onclick="return confirm('Executar scraping desta fonte?')">
+                                        <i class="fas fa-play me-1"></i>Executar
+                                    </a>
+                                    <br>
+                                    <button class="btn btn-outline-danger btn-sm" 
+                                            onclick="removeSource({{ source.id }})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-spider fa-3x text-muted mb-3"></i>
+                        <h5>Nenhuma fonte configurada</h5>
+                        <p class="text-muted">Adicione URLs de afiliados para começar a extrair produtos automaticamente.</p>
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSourceModal">
+                            <i class="fas fa-plus me-1"></i>Adicionar Primeira Fonte
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Scraping Info -->
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle me-2"></i>Como Funciona</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex">
+                        <div class="me-3">
+                            <i class="fas fa-1 bg-primary text-white rounded-circle p-2 small"></i>
+                        </div>
+                        <div>
+                            <strong>Adicione a URL</strong>
+                            <br><small class="text-muted">Cole o link do seu afiliado</small>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group-item d-flex">
+                        <div class="me-3">
+                            <i class="fas fa-2 bg-success text-white rounded-circle p-2 small"></i>
+                        </div>
+                        <div>
+                            <strong>Defina a Categoria</strong>
+                            <br><small class="text-muted">Selecione onde os produtos serão organizados</small>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group-item d-flex">
+                        <div class="me-3">
+                            <i class="fas fa-3 bg-info text-white rounded-circle p-2 small"></i>
+                        </div>
+                        <div>
+                            <strong>Execute o Scraping</strong>
+                            <br><small class="text-muted">O sistema extrairá os produtos automaticamente</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Statistics -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-line me-2"></i>Estatísticas</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Fontes Configuradas:</span>
+                        <strong class="text-primary">{{ sources|length }}</strong>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Status do Sistema:</span>
+                        <span class="badge bg-success">Online</span>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Última Execução:</span>
+                        <span class="text-muted">Nunca</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tips -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-lightbulb me-2"></i>Dicas</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled small">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        Use URLs completas incluindo https://
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        Teste com páginas de produtos conhecidas
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        Escolha a categoria correta para melhor organização
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-exclamation text-warning me-2"></i>
+                        Alguns sites podem bloquear scraping automático
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Source Modal -->
+<div class="modal fade" id="addSourceModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('admin_add_scraping_source') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Nova Fonte de Scraping</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="affiliate_url" class="form-label">URL do Afiliado *</label>
+                        <input type="url" class="form-control" id="affiliate_url" name="affiliate_url" required
+                               placeholder="https://exemplo.com/meu-link-afiliado">
+                        <div class="form-text">Cole aqui o link completo do seu programa de afiliados</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="company_name" class="form-label">Nome da Empresa *</label>
+                        <input type="text" class="form-control" id="company_name" name="company_name" required
+                               placeholder="Ex: Amazon, Mercado Livre, Magazine Luiza">
+                        <div class="form-text">Nome para identificar a fonte dos produtos</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="category_id" class="form-label">Categoria dos Produtos *</label>
+                        <select class="form-select" id="category_id" name="category_id" required>
+                            <option value="">Selecione a categoria principal</option>
+                            {% for category in categories %}
+                                <option value="{{ category.id }}">{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">Os produtos extraídos serão classificados nesta categoria</div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Importante:</strong> O sistema irá tentar extrair produtos da página fornecida. 
+                        Funciona melhor com páginas de listagem de produtos ou categorias específicas.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>Adicionar Fonte
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function removeSource(sourceId) {
+    if (confirm('Tem certeza que deseja remover esta fonte de scraping?')) {
+        // In a real application, this would be an AJAX call
+        window.location.href = '/admin/scraping/delete/' + sourceId;
+    }
+}
+</script>
+{% endblock %}
